@@ -1,0 +1,585 @@
+=====================================================================
+ A1M5 v2.0 - Apple-1 Computer emulator for the M5Stack Cardputer
+ by P-LAB & Claude                                     USER MANUAL
+=====================================================================
+
+CONTENTS
+  1. What is A1M5
+  2. Hardware and software requirements
+  3. Installation
+  4. SD card layout
+  5. Where to download programs (open sources)
+  6. First start and power-on screen
+  7. Keyboard
+  8. The Apple-1 screen and scrolling
+  9. The OPT menu, item by item
+ 10. Loading programs
+ 11. Saving programs and memory
+ 12. Cassette interface (ACI)
+ 13. External video output (external composite monitor)
+ 14. Settings file
+ 15. Using Integer BASIC
+ 16. Troubleshooting
+ 17. Credits, licences and notes
+
+
+---------------------------------------------------------------------
+1. WHAT IS A1M5
+---------------------------------------------------------------------
+A1M5 is a complete emulator of the Apple-1 (1976) running on the
+M5Stack Cardputer (classic version and Cardputer ADV; the same sketch
+works on both). It is a single Arduino sketch (A1M5_v2.ino).
+
+ - CPU: MOS 6502 (NMOS), all 256 opcodes, exact cycle timing, NMOS
+   decimal mode, running at 1 MHz (speed can be changed).
+   The core was written from scratch for this project and checked with
+   Klaus Dormann's functional test and Tom Harte's cycle-exact tests.
+ - Memory: 64 KB of RAM emulated from $0000 to $FFFF. ROM areas (Woz
+   Monitor, Integer BASIC, ACI firmware) are loaded into this space and
+   can be write-protected.
+ - Keyboard/display: PIA 6821 at $D010-$D013. Like the real machine the
+   terminal shows UPPERCASE only, and prints one character every 1/60 s
+   (a "turbo" option removes this delay).
+ - Screen: 40 columns x 24 rows, 5x7 pixel characters with 1
+   pixel spacing (6x8 cell). The Cardputer display shows 16 rows at a
+   time; a 128-row history can be scrolled back. Scrolling is
+   either line by line, like a teletype, or smooth, pixel by pixel
+   (your choice).
+ - Cassette interface (ACI) at $C000-$C0FF with firmware ROM at $C100;
+   tapes in .ACI or .WAV format, and recording to .ACI files.
+ - Load and save programs from/to the SD card (hex dumps, binaries,
+   Integer BASIC programs, ROM images).
+ - Optional black & white composite video output (PAL-like 50 Hz or
+   NTSC-like 60 Hz timing, 40 x 24 characters) on the Grove port, for
+   an external composite monitor with an RCA video input.
+
+
+---------------------------------------------------------------------
+2. HARDWARE AND SOFTWARE REQUIREMENTS
+---------------------------------------------------------------------
+Hardware
+ - M5Stack Cardputer (classic) or Cardputer ADV
+ - microSD card, formatted FAT32
+ - For external video only: a 560 ohm resistor, a 270 ohm resistor and
+   an RCA (composite video) connector or cable (see section 13)
+
+Software
+ - Arduino IDE
+ - ESP32 board package from M5Stack, board "M5Stack -> M5Cardputer"
+ - Libraries (all from M5Stack, install them from the Arduino IDE
+   Library Manager):
+       M5Cardputer   1.1.1
+       M5GFX         0.3.0
+       M5Unified     0.3.0
+   These are the versions the sketch was developed and tested with,
+   on both the classic Cardputer and the ADV (the ADV keyboard is
+   handled by M5Cardputer).
+ - These are the only libraries that are not already part of the
+   Arduino IDE / ESP32 core. The sketch also uses SD and SPI, the
+   standard C library and the low-level ESP-IDF headers (GDMA,
+   LCD_CAM), all included with the ESP32 board package: nothing else
+   to install.
+
+
+---------------------------------------------------------------------
+3. INSTALLATION
+---------------------------------------------------------------------
+ 1. Install the board package and the three M5Stack libraries listed above.
+ 2. Create a folder named A1M5_v2 and put A1M5_v2.ino in it (the folder and
+    the sketch must have the same name).
+ 3. Open A1M5_v2.ino in the Arduino IDE, select the board
+    "M5Stack -> M5Cardputer" and the right serial port.
+ 4. Compile and upload.
+ 5. Prepare the SD card as described in the next sections and insert
+    it into the Cardputer before switching on.
+
+The emulator also starts without an SD card: a built-in copy of the Woz
+Monitor is used, but there will be no Integer BASIC and no program
+loading.
+
+
+---------------------------------------------------------------------
+4. SD CARD LAYOUT
+---------------------------------------------------------------------
+Everything lives in a folder named A1M5 on the SD card:
+
+  /A1M5/roms/WozMonitor.rom   Woz Monitor, 256 bytes, loaded at $FF00.
+                              If missing, a built-in copy is used.
+  /A1M5/roms/ACI.rom          Cassette interface firmware, 256 bytes,
+                              loaded at $C100 (optional).
+  /A1M5/roms/basic.rom        Integer BASIC, 4096 bytes, loaded at $E000
+                              (see below).
+  /A1M5/sdcard/...            Programs, BASIC, utilities. Browse them
+                              from the OPT menu. Sub-folders are fine.
+  /A1M5/tapes/                Cassette recordings made by the emulator
+                              (REC001.ACI, REC002.ACI ...). Put your
+                              .ACI/.WAV tapes here too.
+  /A1M5/screen.cfg            Settings, written by the emulator.
+  /A1M5/autoload.txt          Optional: files to load at power-on.
+
+Integer BASIC auto-load
+  At start-up, silently, the emulator loads the first existing
+  4096-byte file among these (in this order):
+    /A1M5/roms/basic.rom
+    /A1M5/roms/BASIC#06E000
+    /A1M5/sdcard/basic.rom
+    /A1M5/sdcard/BASIC#06E000
+    /A1M5/sdcard/PLAB/BASIC/BASIC#06E000
+    /A1M5/sdcard/BASIC/BASIC#06E000
+    /A1M5/basic.rom
+  It is placed at $E000.
+
+autoload.txt (optional)
+  A plain text file, one file per line, paths relative to /A1M5/.
+  An optional "@AAAA" (hex) gives the load address when it can not be
+  deduced from the name. Example:
+      sdcard/basic.rom
+      sdcard/program.bin @0280
+
+
+---------------------------------------------------------------------
+5. WHERE TO DOWNLOAD PROGRAMS (OPEN SOURCES)
+---------------------------------------------------------------------
+Main source: the POM1 project (open source Apple-1 emulator, GPL):
+
+    https://github.com/habib256/pom1
+
+Useful folders of that repository:
+
+  roms/        WozMonitor.rom, ACI.rom, basic.rom (Integer BASIC),
+               and other ROMs (Krusader assembler, MS BASIC, EhBASIC,
+               Applesoft-lite ...). Copy WozMonitor.rom, ACI.rom and
+               basic.rom to /A1M5/roms/ on your SD card.
+  sdcard/      A large collection of programs already in the
+               "SD-card OS" naming format used by A1M5:
+                 sdcard/PLAB/BASIC/   Integer BASIC programs (#F1)
+                                      and BASIC#06E000
+                 sdcard/PLAB/MCODE/   machine-code programs
+                 sdcard/PLAB/FORTH, LANGS, FAST-TERMINAL, ASOFT ...
+                 sdcard/HELP/         text help files
+                 sdcard/ASOFT/        Applesoft programs
+  cassettes/   Tape images (.aci / .wav) to use with the ACI menu.
+
+How to get them
+  - Open the page above and press Code -> Download ZIP (or use
+    "git clone https://github.com/habib256/pom1").
+  - Copy the contents of the "sdcard" folder into /A1M5/sdcard/ on
+    your SD card, and the ROMs you need into /A1M5/roms/.
+  - Keep the file names exactly as they are: the name carries the file
+    type and the load address (see section 10).
+
+Other good sources of Apple-1 software
+  - https://p-l4b.github.io/   (P-LAB's own repository of projects,
+    by the author of this emulator)
+  - https://github.com/nippur72/apple1js   (Apple-1 emulator in
+    JavaScript, includes many programs)
+  - The Apple-1 software archives, Woz Monitor hex listings and
+    magazine type-in programs (Byte, Dr. Dobb's, Apple-1 Operation
+    Manual). Hex listings can be saved as .txt and loaded directly.
+
+Please check each project's licence before redistributing its files.
+Note: programs from the "HGR" folder (and any program needing graphics
+hardware, Apple-1 graphic cards, sound or disk cards) will load but
+will not show graphics: only the text terminal and the ACI are emulated
+at the moment.
+
+
+---------------------------------------------------------------------
+6. FIRST START AND POWER-ON SCREEN
+---------------------------------------------------------------------
+At power-on the screen shows a page filled with "_@_@_@..." where the
+"@" characters blink together at the cursor rate, exactly like the
+real Apple-1 on power-up.
+
+ - Press CONTROL+S to clear the screen.
+ - Press CONTROL+R to start the machine: the Woz Monitor prompt "\"
+   appears.
+
+While waiting, all keys except CONTROL+R, CONTROL+S and OPT are ignored.
+
+ - Or, if "Auto-reset after power on" is On (default), the emulator
+   waits 2 seconds, then performs CONTROL+S and CONTROL+R for you.
+
+If the external video output was selected the last time, the internal
+display shows for 5 seconds: "Output on external monitor. Press OPT to
+change settings."
+
+
+---------------------------------------------------------------------
+7. KEYBOARD
+---------------------------------------------------------------------
+Apple-1 keys
+  CONTROL+R        Reset the machine (RAM is left untouched).
+  CONTROL+S        Clear the screen.
+  Enter            CR (the Apple-1 return key).
+  Backspace        Sends "_" (the Apple-1 rub-out character).
+  CONTROL+letter   Other control codes $01-$1A.
+  Fn+`             ESC.
+  Letters          Always shown as UPPERCASE, as on the real machine.
+
+Emulator keys
+  OPT              Open the menu (also closes it).
+  Fn+;  / Fn+.     Scroll the history one line up / down
+                   (Arrow UP / Arrow DOWN keys).
+  Fn+,  / Fn+/     Scroll the history half a page up / down.
+  CONTROL+;        Scroll one full page back (CONTROL+Arrow UP).
+  CONTROL+.        Scroll one full page forward (CONTROL+Arrow DOWN;
+                   CONTROL+, does the same).
+  Typing anything while scrolled back returns to the live screen.
+
+In menus, browser and requesters
+  Up / Down        Arrow UP / Arrow DOWN (Fn+; and Fn+.; or ; and .
+                   where no Fn is needed).
+  Enter            Confirm.
+  ESC              Fn+`, or simply the ` key: go back / exit.
+  In the picture-position screen: , and / (Arrow LEFT / Arrow RIGHT,
+  i.e. Fn+, and Fn+/) move the picture left / right.
+
+
+---------------------------------------------------------------------
+8. THE APPLE-1 SCREEN AND SCROLLING
+---------------------------------------------------------------------
+ - 40 columns. The terminal window has 24 rows; the history keeps the
+   last 128 rows. The built-in display shows 16 rows at a time, the
+   external composite monitor shows all 24.
+ - A blinking "@" is the cursor, as on the Apple-1.
+ - Printing speed is one character every 1/60 s (as on the real
+   machine). "Turbo terminal option = ON" removes the delay.
+ - A small square at the bottom right of the screen is the cassette
+   indicator; a scroll bar on the side appears while you look at the
+   history.
+ - Colour: Green, White or Amber.
+ - Scroll modes: Hard (line by line, teletype-like) or Smooth (pixel
+   by pixel).
+
+
+---------------------------------------------------------------------
+9. THE OPT MENU, ITEM BY ITEM
+---------------------------------------------------------------------
+Press OPT to open the menu. The title bar reads "A1M5 by P-LAB &
+Claude" with the version on the right. The emulation is paused while
+menus are open. If the list is longer than the screen, a scroll bar
+is drawn on the right.
+
+ Load program from SD...
+     Opens the SD browser (section 10).
+
+ Cassette (ACI)...
+     Opens the cassette sub-menu (section 12).
+
+ Save memory dump...
+     Saves a range of memory to a file (section 11).
+
+ Save Integer BASIC program...
+     Saves the BASIC program currently in memory (section 11).
+
+ Reset (Ctrl-R)
+     Same as CONTROL+R. RAM is untouched.
+
+ Clear screen (Ctrl-S)
+     Same as CONTROL+S.
+
+ Clear RAM (ROM preserved)
+     Fills all RAM with zeros, except the ROM regions (monitor,
+     ACI). Then reset to restart cleanly.
+
+ Speed: 1 MHz (real) / 2 MHz / 4 MHz / Max
+     CPU speed. "Max" uses all the available time (about 6 ms of CPU
+     per loop).
+
+ ROM protection: On / Off
+     When On, writes to ROM regions are ignored (as on real hardware).
+     Off lets programs modify them.
+
+ Auto-reset after power on: On / Off
+     On: 2 seconds after power-on the emulator clears the screen and
+     resets by itself.
+     Off: the "_@_@" power-on screen stays until you press CONTROL+R.
+
+ Colour: Green / White / Amber
+     Colour of the internal display.
+
+ Video output: Internal / External 50 Hz / External 60 Hz
+     Selects where the Apple-1 screen is shown (section 13).
+
+ Ext. picture position: N...
+     Only visible when an external output is selected. Opens a live
+     adjustment screen for the horizontal position of the picture on
+     the external composite monitor (section 13).
+
+ Turbo terminal: On / Off
+     On: no 1/60 s delay per character; text appears as fast as the
+     program prints it.
+
+ Scroll: Smooth (pixel) / Hard (line)
+     Hard: line by line, like a teletype. Smooth: continuous scroll,
+     pixel by pixel.
+
+ Informations
+     Shows the program name, CPU, RAM, SD and ACI state, the ROM
+     regions present, the CPU registers (PC, A, X, Y, S) and the free
+     internal RAM of the microcontroller.
+
+ Resume
+     Closes the menu and continues the emulation.
+
+All settings are stored on the SD card (section 14).
+
+
+---------------------------------------------------------------------
+10. LOADING PROGRAMS
+---------------------------------------------------------------------
+Open OPT -> "Load program from SD...". The browser starts in
+/A1M5/sdcard (if present). Folders are listed first, then files; ".."
+goes up one level. Enter opens a folder or loads the file.
+ESC (or the ` key) leaves the browser.
+
+Each file is listed as:  NAME  SIZE  TYPE  ADDRESS, for example
+
+  FACTORIALS    32767 BAS $0200
+  BASIC          4096 BIN $E000
+  WozMonitor      256 ROM $FF00
+
+The "#TTAAAA" tag of the file name is not shown in the name: it is
+translated into the type (F1 = BAS for BASIC, 06 = BIN for binary; other
+tags are shown as #TT) and the load address. Files without a tag show the
+type taken from their extension (ROM, TXT, ACI, WAV ...), and the address
+when it can be deduced from the name. 
+Size, type and address are right-aligned at the right edge of the
+screen, so names have up to 24 characters; longer names are cut.
+When the folder has more files than fit on the screen, a scroll bar
+appears on the right (as in the menus) and the list becomes one
+character narrower, so names then have up to 23 characters.
+Sizes above 99999 bytes are shown in K.
+
+Supported files
+  .txt .hex .apl .woz .tur   Hex dump in Woz Monitor format
+                             ("0280: A9 00 ..." and "0280R") or Intel
+                             HEX. Loaded as if typed into the monitor,
+                             but instantly. Nothing is written for
+                             pure examine lines ("A.B").
+  .bin .prg .raw             Raw binary. The load address is taken from
+                             the name, or asked.
+  NAME#TTAAAA                SD-card OS naming: TT = type, AAAA = load
+                             address in hex. Upper/lower case is not
+                             important. Example: ELIZA#f10300.
+  .rom                       ROM image; known names go to their usual
+                             address (basic.rom $E000, ACI.rom $C100,
+                             WozMonitor.rom $FF00 ...). Loaded as a
+                             write-protected ROM region.
+  .aci .wav                  Cassette tape: inserted in the ACI.
+
+Load address
+  The address can be written in the name as NAME#TTAAAA, NAME@AAAA.bin,
+  NAME$AAAA.bin, NAME_AAAA.bin or NAME.AAAA.bin. If the name does not
+  say, the emulator asks for it (hex) with the address requester.
+
+BASIC files (tag "#F1")
+  Files like HELLO#F10300 are Integer BASIC programs.
+  - File bytes $4A-$FF go to RAM $004A-$00FF (the BASIC pointers).
+  - Bytes $100-$1FF of the file are not used.
+  - From byte $200 on, the data goes to memory starting at AAAA (the
+    address in the name = LOMEM of the program).
+  Integer BASIC must be present (see "Integer BASIC auto-load").
+
+After loading
+  A summary is shown: "Loaded (file type BASIC)" or "Loaded (file type
+  binary)", with the address range, and a short menu:
+
+  For a BASIC program (#F1):
+     Run BASIC program    Resets, enters BASIC and types RUN (default)
+     Back to BASIC        Enters BASIC keeping the program (E2B3R)
+     Back to Wozmon       Plain reset to the Woz Monitor
+     Back to load page    Returns to the file browser
+
+  For a binary / other file:
+     Run with AAAAR       Resets and runs the program with the Woz
+                          Monitor command AAAAR
+     Back to Wozmon
+     Back to load page
+
+Keys: Arrow UP / Arrow DOWN (Fn+; / Fn+.), Enter, ESC.
+
+Manual start
+  You can also start any loaded program yourself from the monitor:
+  type its address followed by R, e.g.  0280R  and press Enter.
+
+
+---------------------------------------------------------------------
+11. SAVING PROGRAMS AND MEMORY
+---------------------------------------------------------------------
+Both save functions write into the current SD browser directory (the
+folder you last browsed; /A1M5/sdcard at first). An existing file with
+the same name is overwritten.
+
+Save memory dump...
+  Asks, one after another:
+     Start address (hex)
+     End address (hex, included)
+     File name
+  Creates NAME#06AAAA (AAAA = start address): a raw binary with no
+  header, which A1M5 reloads at the right address.
+
+Save Integer BASIC program...
+  Asks for a file name and saves the BASIC program in memory as
+  NAME#F1LLLL (LLLL is a number that A1M5 adds to the name for you).
+  The file can be loaded again from the SD browser, and it uses the
+  same format as the BASIC programs of the SD-card collection, so
+  files can be exchanged with other Apple-1 emulators.
+
+Typing in the requesters: hex digits for addresses, any characters for
+the name. Enter confirms, Backspace deletes, ESC cancels.
+
+
+---------------------------------------------------------------------
+12. CASSETTE INTERFACE (ACI)
+---------------------------------------------------------------------
+The ACI is the Apple Cassette Interface: I/O at $C000-$C0FF, firmware
+ROM at $C100 (file ACI.rom in /A1M5/roms/). OPT -> "Cassette (ACI)..."
+
+ Tape:    name of the inserted tape, or (none)
+ Status:  Empty / Ready / Playing / End of tape / Recording
+
+ Insert tape (.ACI/.WAV)...   Pick a tape file from the browser
+                              (/A1M5/tapes is a good place).
+ Rewind and arm               Rewinds; playback starts as soon as the
+                              program reads the ACI.
+ Eject                        Removes the tape.
+ Record to new .ACI file      Creates /A1M5/tapes/REC001.ACI (then
+                              REC002 ...) and records what the program
+                              writes to the ACI. The item turns into
+                              "Stop recording (N trans.)".
+ ACI ($C000-$C0FF): Enabled / Disabled
+                              Disable it to use that address range as
+                              normal RAM.
+ Back                         Return to the main menu.
+
+Loading from a tape (as on a real Apple-1)
+  1. OPT -> Cassette -> Insert tape..., choose the tape,
+     then "Rewind and arm". Resume.
+  2. In the monitor type   C100R   and press Enter (starts the ACI
+     firmware; the prompt changes to ">" ).
+  3. Type the range to read, e.g.  E000.EFFFR  and press Enter twice
+     (once to arm, and again to start reading). For BASIC programs
+     tapes the range is the one used when the tape was written.
+  4. The tape indicator on the screen shows activity. When the prompt
+     returns the program is in memory.
+
+Saving to tape
+  1. OPT -> Cassette -> "Record to new .ACI file", Resume.
+  2. C100R, then the range with W, e.g.  0280.02FFW  and Enter.
+  3. When done, OPT -> Cassette -> "Stop recording".
+
+Tape formats: .ACI (list of transition durations in CPU cycles, POM1
+format) and .WAV (8 or 16 bit, mono or stereo - first channel only).
+
+
+---------------------------------------------------------------------
+13. EXTERNAL VIDEO OUTPUT (COMPOSITE MONITOR)
+---------------------------------------------------------------------
+A1M5 can generate a black & white composite video signal on the Grove
+port, 40 x 24 characters, 50 Hz or 60 Hz (menu "Video output").
+
+Wiring (use only a resistor network, no other components needed):
+
+   G1 (GPIO1, sync)  --[ 560 ohm ]--+--- centre pin of the RCA plug
+   G2 (GPIO2, luma)  --[ 270 ohm ]--+
+   GND (Grove)       ------------------- shield of the RCA plug
+
+   Do NOT connect the +5V pin of the Grove connector.
+   An optional 100-220 uF capacitor in series with the centre pin
+   (positive side towards the Cardputer) can remove any DC offset.
+
+   Expected levels on a 75 ohm input: sync 0 V, black about 0.3 V,
+   white about 0.95 V.
+
+Use
+ - OPT -> "Video output": Internal -> External 50 Hz -> External 60 Hz.
+   Choose the one your monitor likes best (50 Hz for PAL-type sets).
+ - The internal display switches off while the external output is
+   running; it lights up only while the OPT menus are open (and for 5
+   seconds at start-up as a reminder).
+ - OPT -> "Ext. picture position: N..." opens the screen
+   "External picture position". The external composite monitor shows a
+   test pattern (rulers on the first and last rows, "<" and ">" at
+   the edges). Use , and / (Arrow LEFT / Arrow RIGHT, i.e. Fn+, and
+   Fn+/) to move the picture left / right until the whole
+   pattern is visible and centred. Enter or ESC confirms. The value is
+   saved (default 63).
+ - All 24 rows are visible on the external composite monitor. Characters are the same 5x7
+   Apple-1 style, one scan line per pixel row.
+
+Notes
+ - The signal is generated by hardware (LCD_CAM + DMA), so it does not
+   slow down the emulation.
+ - The video is non-interlaced; some modern monitors show it slightly
+   differently. Try the other frequency if the picture is unstable.
+
+
+---------------------------------------------------------------------
+14. SETTINGS FILE
+---------------------------------------------------------------------
+All settings are saved automatically in /A1M5/screen.cfg and restored
+at the next power-on: scroll mode, auto-reset,
+colour, speed, ROM protection, ACI on/off, turbo terminal, video
+output mode and external picture position. Delete the file to return
+to the defaults.
+
+
+---------------------------------------------------------------------
+15. USING INTEGER BASIC
+---------------------------------------------------------------------
+After a reset, at the "\" prompt of the Woz Monitor:
+
+   E000R   (Enter)     starts Integer BASIC (cold start); prompt ">"
+   E2B3R   (Enter)     warm start: back to BASIC keeping the program
+   EFECR   (Enter)     warm start + RUN of the BASIC program previously 
+                       loaded.
+
+Type programs as on the Apple-1, e.g.
+
+   >10 PRINT "HELLO"
+   >RUN
+
+To leave BASIC and return to the monitor, press CONTROL+R (or use
+OPT -> Reset).
+
+
+---------------------------------------------------------------------
+16. TROUBLESHOOTING
+---------------------------------------------------------------------
+ - "SD absent" in Informations: check that the card is FAT32 and fully
+   inserted; the folder must be named exactly A1M5.
+ - No BASIC (E000R does nothing useful): put basic.rom (4096 bytes)
+   in /A1M5/roms/ or /A1M5/sdcard/.
+ - A BASIC program does not load/run: Integer BASIC must be present
+   and the file name must keep its tag (e.g. NAME#F10300).
+ - A loaded program crashes: check the load address, and that the
+   program is not a version for different hardware (Applesoft, disk,
+   graphics, sound).
+ - ROM seems to be overwritten or can not be changed: see "ROM
+   protection" in the menu.
+ - External picture is shifted or cut: use "Ext. picture position".
+ - Black and white are inverted or the picture rolls: try the other
+   frequency (50 / 60 Hz) and check the resistor values.
+ - Keys do not work as expected on the ADV: update the M5Cardputer
+   library to its latest version.
+
+
+---------------------------------------------------------------------
+17. CREDITS, LICENCES AND NOTES
+---------------------------------------------------------------------
+ - A1M5 by P-LAB & Claude (Anthropic).
+ - The 6502 core, PIA, terminal, ACI and video engine are original
+   code written for this project. No GPL code from POM1 was copied; POM1
+   (https://github.com/habib256/pom1) and Antonino Porcino's apple1js /
+   emulators (https://github.com/nippur72) were the inspiration for
+   file formats and behaviour.
+ - The 6502 core was verified with Klaus Dormann's 6502 functional
+   tests and Tom Harte's SingleStepTests/ProcessorTests.
+ - The Woz Monitor and Integer BASIC are Apple firmware, distributed
+   with many emulators; this sketch does not include or modify them
+   (a copy of the Woz Monitor is built in only as a fallback).
+ - Programs downloaded from other projects keep their own licences.
+ - Tested on a classic Cardputer and on a Cardputer ADV.
+=====================================================================

@@ -1,6 +1,11 @@
-<title>M5Stack Cardputer</title>
-<html><body>
-<code>
+<title>M5Stack Cardputer</title><code>
+<H2>Programs list:</H2>
+<H2>1) <a href="#multitronic">Star Trek's M-5 multitronic computer</a></H2>
+<H2>2) <a href="#A1M5">Apple-1 emulator</a></H2>
+<br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br>
+
+<hr><br><br>
+<div id="multitronic"></div>
 <h2>Star Trek TOS Multitronic Unit on a M5Stack Cardputer / Cardputer ADV</h2>
 <br>
 <img src="m5.jpg" width=20%>
@@ -31,6 +36,57 @@ Features:<BR>
 As the code is AI-generated and has not been modified in any way, this work is released under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0 Universal</a>
 <br>
 <br>
+
+
+<hr><br><br>
+<div id="A1M5"></div>
+<h2>Fully featured Apple-1 emulator with video composite output</h2>
+<br>
+<img src="A1M5_v2.jpg" width=20%><br><br>
+<b>PROJECT DESCRIPTION</b><br>
+Complete emulator of the Apple-1 (1976). The sketch works on both <b>M5Stack Cardputer Classic and ADV.</b><br>
+The source code has been entirely written by Claude Sonnet 5.5 (free version).<br></b>
+<br>Features:<BR>
+- CPU: MOS 6502 (NMOS), all 256 opcodes, exact cycle timing, NMOS
+   decimal mode, running at 1 MHz (speed can be changed).<br>
+- Memory: 64 KB of RAM emulated from $0000 to $FFFF. ROM areas (Woz
+   Monitor, Integer BASIC, ACI firmware) are loaded into this space and
+   can be write-protected.<br>
+- Keyboard/display: PIA 6821 at $D010-$D013. Like the real machine the
+   terminal shows UPPERCASE only, and prints one character every 1/60 s
+   (a "turbo" option removes this delay).<br>
+- Screen: 40 columns x 24 rows, 5x7 pixel characters with 1
+   pixel spacing (6x8 cell). The Cardputer display shows 16 rows at a
+   time; a 128-row history can be scrolled back.<br>
+- Scrolling is either line by line, like a teletype, or smooth, pixel by pixel
+   (your choice).<br>
+- Cassette interface (ACI) at $C000-$C0FF with firmware ROM at $C100;
+  tapes in .ACI or .WAV format, and recording to .ACI files.<br>
+- Load and save programs from/to the SD card (hex dumps, binaries,
+   Integer BASIC programs, ROM images).<br>
+- Optional black & white composite video output (PAL-like 50 Hz or
+   NTSC-like 60 Hz timing, 40 x 24 characters) on the Grove port, for
+   an external composite monitor with an RCA video input.<br>
+<BR><BR>
+<b>Documents Hosted here</b><br>
+Version 2.0<br>
+<a href="A1M5_v2.ino">Source code [ino]</a><br>
+<a href="A1M5_v2.txt">Manual & Installation guide [txt]</a><br>
+<br><br>
+<b>External links:</b><br>
+<a href="https://youtu.be/aTkyVksUtWg">Official Video [YouTube]</a>
+<br>
+<br><br>
+<br>
+As the code is AI-generated and has not been modified in any way, this work is released under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0 Universal</a>
+<br>
+<br>
+<br><br><br><br><br><br><br><br><br><br>
+
+
+
+
+
 <hr><center>
 <img src="p.png">
 <h6>P-Lab 2021-26</h6></center>
